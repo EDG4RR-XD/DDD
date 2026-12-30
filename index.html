@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Scoring calculator</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:16px;max-width:960px;background:#352829;color:#faf1f2;font:15px/1.4 system-ui,sans-serif;color-scheme:dark}
+header,nav,label,footer{display:flex;align-items:center;gap:8px}header,label,footer{justify-content:space-between}header{position:sticky;top:0;background:#352829;padding:10px 0;z-index:2}h1{font-size:clamp(18px,4vw,27px);margin:0}output{font-size:25px;color:#ffc7b9;font-weight:750}nav{margin:12px 0;flex-wrap:wrap}button,input,select{font:inherit;color:inherit;background:#412f32;border:1px solid #966f70;padding:9px;border-radius:7px}button,label,select{cursor:pointer}button[aria-pressed=true]{background:#f0b6a9;color:#352829;font-weight:700}nav button{flex:auto}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}section,details{background:#5c484a;padding:14px;border-radius:11px}h2{font-size:17px;color:#f4c2b8;margin:0 0 9px}label{background:#402f31;border-radius:6px;padding:9px;margin-top:5px;min-height:43px;font-size:14px}label:has(:checked){background:#734f50;box-shadow:inset 0 0 0 1px #efb4a7}input{accent-color:#ffc2af;margin:0}input[type=number]{width:90px;padding:5px}span{flex:auto}b{white-space:nowrap}b:after{content:' ★';color:#e9afa5}button:hover,label:hover{filter:brightness(1.14)}details{margin:12px 0}summary{cursor:pointer;font-weight:bold}p,footer{font-size:13px;color:#e5cfcc}footer{flex-wrap:wrap}#lines{white-space:pre-line;line-height:1.9}section:only-child{grid-column:1/-1}
+@media(max-width:650px){main{grid-template-columns:1fr}body{padding:10px}}
+</style>
+<header><h1>Scoring calculator</h1><output id=total aria-live=polite></output></header>
+<nav></nav><main></main>
+<details open><summary>Score breakdown</summary><div id=lines></div></details>
+<footer><button id=reset>Reset all</button><button id=copy>Copy score</button></footer>
+<script>
+const $=s=>document.querySelector(s), modes=['Art','Crafts & models','Writing','Song'];
+let mode=0;
+function group(title,key,items,optional=false){
+return '<section><h2>'+title+'</h2>'+items.map(([name,v],i)=>'<label><input type="'+(key==='species'?'checkbox':'radio')+'" name="'+key+'" value="'+v+'" '+(!optional&&!i?'checked':'')+'><span>'+name+'</span><b>'+ (key==='base'?'':'+')+v+'</b></label>').join('')+'</section>'}
+function num(key,name){return '<label><span>'+name+'</span><input type=number min=0 step=1 inputmode=numeric id='+key+' value=0></label>'}
+const art=group('Base points','base',[['Coloured headshot',1],['Bust',2],['Halfbody',3],['Fullbody',4]])+
+group('Rendering','render',[['Flat colour',1],['Simple shading',2],['Detailed shading',3],['Fully rendered',4]])+
+group('Background','bg',[['Colour',0],['Pattern',1],['Scene',2],['Animated',3]])+
+group('Animation','anim',[['None',0],['Simple FBF / tweened animation',2],['Complex FBF animation',6]])+
+'<section><h2>Additional bonuses</h2>'+num('extra','Extra characters (+2 each)')+'<label>Character bounty<select id=bounty>'+[0,1,2,3,4].map(n=>'<option value='+n+'>+'+n+' ★</option>').join('')+'</select></label><label><input name=species type=checkbox value=2><span>Celestial Ruins species</span><b>+2</b></label></section>'+
+group('Freaky style · Pervert bonus','style',[['None',0],['Nudity or solo NSFW',2],['Advanced (intercourse)',4],['Taboo (feral, incest…)',6]]);
+const craft=group('Crafts & models · added to art score','craft',[['3D model',3],['Physical figure (plush, figurine)',4],['Physical media (pin, scrapbook, etc.)',2]]);
+const writing='<section><h2>Writing</h2>'+num('words','Word count')+'<p>1 ★ per complete 100 words</p></section>'+group('Writing bonuses','writing',[['None',0],['Pervert bonus (NSFW)',2],['Pervert bonus (taboo)',4],['Indulgent bonus (SFW shipping)',2]]);
+const song='<section><h2>Song duration</h2>'+num('minutes','Minutes')+num('seconds','Seconds')+'<p>4 ★ per complete minute</p></section>';
+let saved={};
+function switchTo(i){
+document.querySelectorAll('main input,main select').forEach(e=>{if(e.id||e.checked)saved[e.id||e.name]=e.value;else if(e.type==='checkbox')delete saved[e.name]});
+mode=i;
+$('nav').innerHTML=modes.map((m,j)=>'<button aria-pressed="'+(i===j)+'" onclick="switchTo('+j+')">'+m+'</button>').join('');
+$('main').innerHTML=[art,craft+art,writing,song][i];
+document.querySelectorAll('main input,main select').forEach(e=>{if(e.id)e.value=saved[e.id]??0;else if(saved[e.name]!=null)e.checked=saved[e.name]===e.value});
+score()}
+function score(){
+let sum=0,rows=[];
+function add(name,v){sum+=v;rows.push(name+'  +'+v+' ★')}
+function pick(k){const el=$('[name='+k+']:checked');if(el)add(el.nextElementSibling.textContent,+el.value)}
+const n=k=>Math.max(0,Math.floor(Number($('#'+k).value)||0));
+if(mode<2){
+const head=$('[name=base]:checked').value==='1',flat=$('[name=render]');
+flat.parentElement.lastElementChild.textContent=head?'+0':'+1';
+flat.nextElementSibling.textContent=head?'Flat colour (included)':'Flat colour';
+pick('base');if(head&&flat.checked)add('Flat colour (included)',0);else pick('render');
+for(const key of ['bg','anim','species','style','craft'])if(+$('[name='+key+']:checked')?.value)pick(key);
+if(n('extra'))add(n('extra')+' extra character(s)',2*n('extra'));
+if(n('bounty'))add('Character bounty',n('bounty'))
+}else if(mode===2){add(n('words')+' words',Math.floor(n('words')/100));if(+$('[name=writing]:checked').value)pick('writing')}
+else{const s=n('minutes')*60+n('seconds');add(Math.floor(s/60)+' min '+s%60+' sec',4*Math.floor(s/60))}
+$('#lines').textContent=rows.join('\n');$('#total').textContent=sum+' ★';$('#copy').textContent='Copy score'}
+$('main').oninput=score;
+$('main').onchange=e=>{if(e.target.type==='number')e.target.value=Math.max(0,Math.floor(+e.target.value||0));score()};
+$('#reset').onclick=()=>{saved={};$('main').innerHTML='';switchTo(0)};
+$('#copy').onclick=async()=>{const t=modes[mode]+' · '+$('#total').textContent+'\n'+$('#lines').textContent;try{await navigator.clipboard.writeText(t);$('#copy').textContent='Copied'}catch{prompt('Copy your score',t)}};
+switchTo(0)
+</script></html>
